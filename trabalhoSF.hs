@@ -153,7 +153,7 @@ cbigStep (AtribCond b (Var v1) e1 e2, s)
   | bbigStep (b, s) == True = cbigStep (Atrib (Var v1) e1, s)
   | otherwise = cbigStep (Atrib (Var v1) e2, s)
 -- Swap E E -- swap(x,y): troca o conteúdo das variáveis x e y 
-cbigStep (Swap (Var v1) (Var v2), s) = cbigStep (Skip, mudaVar (mudaVar s v2 (ebigStep ((Var v1), s))) v1 (ebigStep ((Var v2), s)))
+cbigStep (Swap (Var v1) (Var v2), s) = cbigStep (DuplaATrib (Var v1) (Var v2) (Var v2) (Var v1), s)
 
 --------------------------------------
 ---
@@ -212,3 +212,51 @@ fatorial = (Seq (Atrib (Var "y") (Num 1))
                 (While (Not (Igual (Var "x") (Num 1)))
                        (Seq (Atrib (Var "y") (Mult (Var "y") (Var "x")))
                             (Atrib (Var "x") (Sub (Var "x") (Num 1))))))
+
+--------------------------------------
+-- Exemplos de programas para teste
+
+-- 1. Exemplo usando Loop
+
+exLoop :: C
+exLoop = Loop (Num 2) (Num 5) (Atrib (Var "z") (Soma (Var "z") (Num 5)))
+
+-- O que faz: Soma 5 à variável "z" repetidamente por (5 - 2) = 3 vezes
+-- Comando: cbigStep (exLoop, exSigma2)
+-- Resultado esperado: (Skip,[("x",3),("y",0),("z",15)])
+
+-- 2. Exemplo usando Dupla Atribuição
+
+exDuplaAtrib :: C
+exDuplaAtrib = DuplaATrib (Var "y") (Var "z") (Num 40) (Num 80)
+
+-- O que faz: altera o valor de duas variáveis simultaneamente
+-- Comando: cbigStep (exDuplaAtrib, exSigma2)
+-- Resultado esperado: (Skip,[("x",3),("y",40),("z",80)])
+
+-- 3. Exemplo usando Repeat until
+
+exRepeat :: C
+exRepeat = Repeat (Atrib (Var "x") (Mult (Var "x") (Num 2))) (Leq (Num 10) (Var "x"))
+
+-- O que faz: Multiplica "x" por 2 repetidamente até que "x" seja maior ou igual a 10.
+-- Comando: cbigStep (exRepeat, exSigma2)
+-- Resultado esperado: (Skip,[("x",12),("y",0),("z",0)])
+
+-- 4. Exemplo usando Atribuição Condicional
+
+exAtribCond :: C
+exAtribCond = AtribCond (Igual (Var "x") (Num 3)) (Var "y") (Num 500) (Num 999)
+
+-- O que faz: Se "x" for igual a 3, bota 500 em "y". Senão, bota 999.
+-- Comando: cbigStep (exAtribCond, exSigma2)
+-- Resultado esperado: (Skip,[("x",3),("y",500),("z",0)])
+
+-- 5. Exemplo usando Swap
+
+exSwap :: C
+exSwap = Swap (Var "x") (Var "y")
+
+-- O que faz: troca os valores atuais de "x" e "y"
+-- Comando: cbigStep (exSwap, exSigma2)
+-- Resultado esperado: (Skip,[("x",0),("y",3),("z",0)])
