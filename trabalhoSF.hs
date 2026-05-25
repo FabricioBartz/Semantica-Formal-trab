@@ -1,4 +1,3 @@
-
 -- Definição das árvore sintática para representação dos programas:
 
 data E = Num Int
@@ -94,9 +93,9 @@ ebigStep :: (E,Memoria) -> Int
 ebigStep (Var x,s) = procuraVar s x
 ebigStep (Num n,s) = n
 ebigStep (Soma e1 e2,s)  = ebigStep (e1,s) + ebigStep (e2,s)
---ebigStep (Sub e1 e2,s)  = (subtração)
---ebigStep (Mult e1 e2,s)  = (multiplicação)
--- ebigStep(Div e1 e2,s)
+ebigStep (Sub e1 e2,s)  = ebigStep (e1,s) - ebigStep (e2,s)
+ebigStep (Mult e1 e2,s)  = ebigStep (e1,s) * ebigStep (e2,s)
+ebigStep(Div e1 e2,s) = ebigStep (e1,s) `div` ebigStep (e2,s)
 
 
 bbigStep :: (B,Memoria) -> Bool
@@ -105,23 +104,56 @@ bbigStep (FALSE,s) = False
 bbigStep (Not b,s) 
    | bbigStep (b,s) == True     = False
    | otherwise                  = True 
---bbigStep (And b1 b2,s )  =
---bbigStep (Or b1 b2,s )  =
---bbigStep (Leq e1 e2,s) =
---bbigStep (Igual e1 e2,s) = -- recebe duas expressões aritméticas e devolve um valor booleano dizendo se são iguais
+bbigStep (And b1 b2, s)
+  | bbigStep (b1, s) == True = bbigStep (b2, s)
+  | otherwise = False
+bbigStep (Or b1 b2, s)
+  | bbigStep (b1, s) == False = bbigStep (b2, s)
+  | otherwise = True
+bbigStep (Leq e1 e2,s) = ebigStep (e1,s) <= ebigStep (e2,s)
+bbigStep (Igual e1 e2,s) = ebigStep (e1,s) == ebigStep (e2,s)
 
 cbigStep :: (C,Memoria) -> (C,Memoria)
 cbigStep (Skip,s) = (Skip,s)
--- cbigStep (If b c1 c2,s)  
---cbigStep (Seq c1 c2,s)  
---cbigStep (Atrib (Var x) e,s) 
+cbigStep (If b c1 c2,s)
+  | bbigStep (b, s) == True = cbigStep (c1, s)
+  | otherwise = cbigStep (c2, s)  
+cbigStep (Seq c1 c2,s) = let (r1, s1) = cbigStep (c1, s) in cbigStep (c2, s1)
+cbigStep (Atrib (Var x) e,s) = (Skip, mudaVar s x (ebigStep (e, s)))
 --     While B C
+cbigStep (While b c, s)
+  | bbigStep (b, s) = cbigStep (Seq c (While b c), s)
+  | otherwise       = (Skip, s)
  -- TenTimes C   ---- Executa o comando C 10 vezes
+cbigStep (TenTimes c, s) = cbigStep (tentativa 10, s)
+  where
+    tentativa 0 = Skip
+    tentativa n = Seq c (tentativa (n - 1))
  -- Repeat C B --- Repeat C until B: executa C enquanto B é falso
+cbigStep (Repeat c b, s) =
+  let (r1, s1) = cbigStep (c, s)
+    in if bbigStep (b, s1)
+        then (Skip, s1)
+        else cbigStep (Repeat c b, s1)
  -- Loop E E C      ---- Loop e1 e2 c: executa (e2 - e1) vezes o comando C 
+cbigStep (Loop e1 e2 c, s)
+  | ebigStep (e1, s) >= ebigStep (e2, s) = (Skip, s)
+  | otherwise =
+        let (r1, s1) = cbigStep (c, s)
+         in cbigStep (Loop (Soma e1 (Num 1)) e2 c, s1)
  -- DuplaATrib E E E E -- recebe 2 variáveis e 2 expressões (DuplaATrib (Var v1) (Var v2) e1 e2) e faz v1:=e1 e v2:=e2
+cbigStep (DuplaATrib (Var v1) (Var v2) e1 e2, s) = 
+  let val1 = ebigStep (e1, s)
+      val2 = ebigStep (e2, s)
+      s'   = mudaVar s v1 val1
+      s''  = mudaVar s' v2 val2
+  in (Skip, s'')
  --AtribCond B E E E --- AtribCond b (Var v1) e1 e2: se b for verdade, então faz v1:e1, se B for falso faz v1:=e2
+cbigStep (AtribCond b (Var v1) e1 e2, s)
+  | bbigStep (b, s) == True = cbigStep (Atrib (Var v1) e1, s)
+  | otherwise = cbigStep (Atrib (Var v1) e2, s)
 -- Swap E E -- swap(x,y): troca o conteúdo das variáveis x e y 
+cbigStep (Swap (Var v1) (Var v2), s) = cbigStep (Skip, mudaVar (mudaVar s v2 (ebigStep ((Var v1), s))) v1 (ebigStep ((Var v2), s)))
 
 --------------------------------------
 ---
