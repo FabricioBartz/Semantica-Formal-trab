@@ -133,10 +133,7 @@ cbigStep (While b c, s)
   | otherwise       = (Skip, s)
 
 -- TenTimes C   ---- Executa o comando C 10 vezes
-cbigStep (TenTimes c, s) = cbigStep (tentativa 10, s)
-  where
-    tentativa 0 = Skip
-    tentativa n = Seq c (tentativa (n - 1))
+cbigStep (TenTimes c, s) = cbigStep (Seq c (Seq c (Seq c (Seq c (Seq c (Seq c (Seq c (Seq c (Seq c c)))))))), s)
 
 -- Repeat C B --- Repeat C until B: executa C enquanto B é falso
 cbigStep (Repeat c b, s) =
